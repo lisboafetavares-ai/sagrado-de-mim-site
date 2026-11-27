@@ -53,7 +53,7 @@ if (BF_ATIVA) {
   document.addEventListener("DOMContentLoaded", () => {
     const faixa = document.createElement("div");
     faixa.style.cssText = "background:#3d3a34; color:#F7EFDF; text-align:center; font-family:Jost,Arial,sans-serif; font-size:13px; letter-spacing:.04em; padding:9px 14px;";
-    faixa.innerHTML = "<strong>BLACK FRIDAY</strong> · preços especiais até 30/11 · cupom <strong>" + BF_CUPOM.code + "</strong> = R$ " + BF_CUPOM.valor + " off no total";
+    faixa.innerHTML = "<strong>BLACK FRIDAY</strong> · preços especiais até 30/11 · primeira compra? cupom <strong>SAGRADO10</strong> = 10% off";
     document.body.prepend(faixa);
   });
 }

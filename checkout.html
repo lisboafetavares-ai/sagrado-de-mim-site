@@ -68,13 +68,14 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Jost:wght@400;500&display=swap">
 <link rel="stylesheet" href="tema.css">
 <script src="blackfriday.js"></script>
+<script src="cupom.js"></script>
 </head>
 <body>
 <p class="sm-aviso">Frete fixo de R$25 para todo o Brasil · Pagamento via Pix</p>
 <header class="sm-topo">
   <a href="index.html" class="sm-logo"><img src="assets/logo-cursiva.png" alt="Sagrado de Mim"></a>
   <nav aria-label="Principal">
-    <a href="loja.html">Loja</a>
+    <a href="loja.html">Loja</a><a href="natal.html">Natal</a>
     <a href="index.html#perfume">Perfume Corporal</a>
     <a href="index.html#casa">Aroma para Casa</a>
     <a href="kits.html">Kits</a>
@@ -94,7 +95,7 @@
 <footer class="sm-rodape2">
   <img src="assets/logo-cursiva.png" alt="Sagrado de Mim">
   <p class="lema">feito à mão, pensado para você</p>
-  <nav aria-label="Rodapé"><a href="loja.html">Loja</a><a href="kits.html">Kits personalizados</a><a href="pedido-especial.html">Pedido especial</a><a href="quiz-corporal.html">Perfume personalizado</a><a href="quiz-casa.html">Aroma para casa</a><a href="meus-pedidos.html">Meus pedidos</a></nav>
+  <nav aria-label="Rodapé"><a href="loja.html">Loja</a><a href="natal.html">Natal</a><a href="kits.html">Kits personalizados</a><a href="pedido-especial.html">Pedido especial</a><a href="quiz-corporal.html">Perfume personalizado</a><a href="quiz-casa.html">Aroma para casa</a><a href="meus-pedidos.html">Meus pedidos</a></nav>
   <p class="contato"><a href="https://wa.me/5531999153132" target="_blank" rel="noopener">WhatsApp (31) 99915-3132</a><span>·</span><a href="mailto:sagradodemimm@gmail.com">sagradodemimm@gmail.com</a></p>
 </footer>
 <script>
@@ -318,7 +319,7 @@ function render() {
   content.innerHTML =
     '<p class="section-title">Cupom de desconto (opcional)</p>' +
     '<div style="display:flex; gap:8px; margin-bottom:8px;">' +
-      '<input type="text" id="cupom-input" placeholder="Ex: BEMVINDA10" style="flex:1; font-family:Arial,sans-serif; font-size:14px; padding:10px 12px; border-radius:8px; border:1px solid rgba(61,58,52,0.3);">' +
+      '<input type="text" id="cupom-input" placeholder="Ex: SAGRADO10" style="flex:1; font-family:Arial,sans-serif; font-size:14px; padding:10px 12px; border-radius:8px; border:1px solid rgba(61,58,52,0.3);">' +
       '<button type="button" id="aplicar-cupom-btn" style="font-family:Arial,sans-serif; font-weight:700; font-size:13px; background:#667449; color:#fff; border:none; padding:0 16px; border-radius:8px; cursor:pointer;">Aplicar</button>' +
     '</div>' +
     '<p id="cupom-msg" style="font-family:Arial,sans-serif; font-size:12px; margin:0 0 10px;"></p>' +
@@ -373,7 +374,9 @@ function render() {
   function recalcularTotal() {
     const embrulho = document.getElementById("embrulho-check").checked;
     let total = subtotal + frete + (embrulho ? 5 : 0);
-    if (appliedCoupon && appliedCoupon.valor_fixo) {
+    if (appliedCoupon && appliedCoupon.sobreProdutos) {
+      total = total - subtotal * appliedCoupon.desconto_percentual / 100;
+    } else if (appliedCoupon && appliedCoupon.valor_fixo) {
       total = Math.max(0, total - appliedCoupon.valor_fixo);
     } else if (appliedCoupon) {
       total = total * (1 - appliedCoupon.desconto_percentual / 100);
@@ -399,9 +402,32 @@ function render() {
     const code = document.getElementById("cupom-input").value.trim().toUpperCase();
     const msg = document.getElementById("cupom-msg");
     if (!code) return;
-    // Cupom de Black Friday (valor fixo, ver blackfriday.js)
+    // Cupom de primeira compra (ver cupom.js): 10% nos produtos, só para quem nunca comprou
+    if (typeof CUPOM_PRIMEIRA !== "undefined" && code === CUPOM_PRIMEIRA.code) {
+      appliedCoupon = null;
+      msg.style.color = "#8a8676"; msg.textContent = "Verificando...";
+      try {
+        const r = await fetch(SUPABASE_URL + "/rest/v1/orders?select=order_code&limit=1&email=eq." + encodeURIComponent(session.email), { headers: sbHeaders() });
+        if (!r.ok) throw new Error("http " + r.status);
+        const ja = await r.json();
+        if (ja.length) {
+          msg.style.color = "#a3455a";
+          msg.textContent = "Esse cupom vale só na primeira compra, e essa conta já tem um pedido.";
+        } else {
+          appliedCoupon = { code: CUPOM_PRIMEIRA.code, desconto_percentual: CUPOM_PRIMEIRA.percentual, sobreProdutos: true };
+          msg.style.color = "#667449";
+          msg.textContent = "Cupom aplicado! " + CUPOM_PRIMEIRA.percentual + "% de desconto nos produtos (primeira compra).";
+        }
+      } catch (err) {
+        msg.style.color = "#a3455a";
+        msg.textContent = "Não foi possível verificar o cupom agora. Tente de novo.";
+      }
+      recalcularTotal();
+      return;
+    }
+    // Cupom de Black Friday (desativado: substituído pelo cupom de primeira compra)
     if (typeof BF_CUPOM !== "undefined" && code === BF_CUPOM.code) {
-      if (BF_ATIVA) {
+      if (false) {
         appliedCoupon = { code: BF_CUPOM.code, valor_fixo: BF_CUPOM.valor };
         msg.style.color = "#667449";
         msg.textContent = "Cupom aplicado! R$ " + BF_CUPOM.valor.toFixed(2).replace(".", ",") + " de desconto no total.";
@@ -435,7 +461,7 @@ function render() {
   document.getElementById("order-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     if (cart.some(i => i.entrega === "esgotado")) {
-      alert("A Caixa Misteriosa (edição limitada) esgotou ou não tem unidades suficientes. Remova do carrinho pra finalizar o pedido.");
+      alert("Algum item de edição limitada do seu carrinho (Caixa Misteriosa ou kit de Natal) esgotou ou não tem unidades suficientes. Remova esse item do carrinho pra finalizar o pedido.");
       return;
     }
     const submitBtn = document.getElementById("submit-btn");
